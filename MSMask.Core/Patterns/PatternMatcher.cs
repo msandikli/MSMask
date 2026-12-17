@@ -16,7 +16,7 @@ namespace MSMask.Core.Patterns
         /// Gets the default rules, in the order they are run.
         /// </summary>
         /// <value>
-        /// IBAN, credit card and TCKN first, then API keys, e-mail and phone rules.
+        /// IBAN, credit card and TCKN first, then API keys, e-mail, phone and address rules.
         /// The order does not decide overlaps (priority does), but it keeps error reports easy to read.
         /// </value>
         public static IReadOnlyList<PatternRule> DefaultRules { get; } =
@@ -27,6 +27,7 @@ namespace MSMask.Core.Patterns
             .. ApiKeyRules.Create(),
             .. EmailRules.Create(),
             .. PhoneRules.Create(),
+            .. AddressRules.Create(),
         ];
 
         /// <summary>

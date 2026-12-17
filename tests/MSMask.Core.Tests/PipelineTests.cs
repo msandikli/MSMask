@@ -118,7 +118,7 @@ namespace MSMask.Core.Tests
             var pipeline = new Pipeline(new FakeOcrEngine([]));
             var expected = new HashSet<string>
             {
-                Kinds.Tckn, Kinds.Telefon, Kinds.Eposta, Kinds.Iban, Kinds.KrediKarti, Kinds.ApiAnahtari,
+                Kinds.Tckn, Kinds.Telefon, Kinds.Eposta, Kinds.Iban, Kinds.KrediKarti, Kinds.ApiAnahtari, Kinds.Adres,
             };
             Assert.True(expected.SetEquals(pipeline.SupportedKinds));
         }
