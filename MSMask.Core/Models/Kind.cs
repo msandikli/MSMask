@@ -31,6 +31,9 @@ namespace MSMask.Core.Models
         /// <summary>API key, access token, password or connection-string secret.</summary>
         public const string ApiAnahtari = "API_ANAHTARI";
 
+        /// <summary>Street address (neighbourhood, avenue, street or boulevard with door and flat numbers) or postal code.</summary>
+        public const string Adres = "ADRES";
+
         /// <summary>Person name; detected only by the NER model.</summary>
         public const string KisiAdi = "KISI_ADI";
 
@@ -41,10 +44,10 @@ namespace MSMask.Core.Models
         /// Gets every kind, in the fixed order used by reports and notifications.
         /// </summary>
         public static readonly IReadOnlyList<string> All =
-            [Tckn, Telefon, Eposta, Iban, KrediKarti, ApiAnahtari, KisiAdi, Konum];
+            [Tckn, Telefon, Eposta, Iban, KrediKarti, ApiAnahtari, Adres, KisiAdi, Konum];
 
         /// <summary>
-        /// Gets the text-based kinds (every kind except <see cref="Yuz"/>).
+        /// Gets the text-based kinds (currently every kind).
         /// </summary>
         /// <remarks>Masks of text kinds receive an extra margin around the detected box.</remarks>
         public static readonly IReadOnlySet<string> TextKinds = new HashSet<string>(All);

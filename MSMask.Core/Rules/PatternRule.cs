@@ -58,7 +58,7 @@ namespace MSMask.Core.Rules
         /// </summary>
         /// <value>
         /// Lower values win when two candidates overlap:
-        /// IBAN and card (0), TCKN (1), API keys (2–4), e-mail (4), phone (5).
+        /// IBAN and card (0), TCKN (1), API keys (2–4), e-mail (4), phone (5), address (6).
         /// </value>
         public int Priority { get; }
 
