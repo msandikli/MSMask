@@ -108,21 +108,45 @@ namespace MSMask.Core
             start = Stopwatch.GetTimestamp();
             // The character ranges found by the patterns, per line, so that NER does not mask them a second time.
             var taken = new Dictionary<int, List<TextSpan>>();
+            Dictionary<int, List<PatternMatch>> lineMatches = lines.ToDictionary(
+                l => l.LineId, l => PatternMatcher.FindMatches(l.Text, Checksum));
+
+            foreach (WrappedCardMatch wrapped in WrappedCardMatcher.FindMatches(lines, Checksum))
+            {
+                List<PatternMatch> upperMatches = lineMatches[wrapped.UpperLineId];
+                List<PatternMatch> lowerMatches = lineMatches[wrapped.LowerLineId];
+
+                // The two parts are not joined when they already make sense on their own:
+                // - the lower part was found by any rule (for example two cards listed one under the other);
+                // - the upper part belongs to another kind (an IBAN, a phone number);
+                // - the upper part is already a full-length card of 16 or more digits.
+                // Only a short card found in the upper part (13-15 digits) is treated as a piece of a longer number.
+                bool claimed = lowerMatches.Any(m => OverlapsMatch(m, wrapped.LowerSpan))
+                    || upperMatches.Any(m => OverlapsMatch(m, wrapped.UpperSpan)
+                        && (m.Kind != Kinds.KrediKarti || m.Text.Count(char.IsAsciiDigit) >= 16));
+                if (claimed)
+                {
+                    continue;
+                }
+
+                // A card found in one part alone is only a piece of this number, so the whole number replaces it.
+                upperMatches.RemoveAll(m => OverlapsMatch(m, wrapped.UpperSpan));
+                lowerMatches.RemoveAll(m => OverlapsMatch(m, wrapped.LowerSpan));
+                result.Detections.Add(new Detection(Kinds.KrediKarti, wrapped.Box, wrapped.Text, PatternSource));
+                AddTaken(taken, wrapped.UpperLineId, wrapped.UpperSpan);
+                AddTaken(taken, wrapped.LowerLineId, wrapped.LowerSpan);
+            }
+
             foreach (TextLine line in lines)
             {
-                foreach (PatternMatch match in PatternMatcher.FindMatches(line.Text, Checksum))
+                foreach (PatternMatch match in lineMatches[line.LineId])
                 {
                     Box? box = line.SpanBox(match.Start, match.End);
                     if (box is not null)
                     {
                         result.Detections.Add(new Detection(match.Kind, box.Value, match.Text, PatternSource));
                     }
-                    if (!taken.TryGetValue(line.LineId, out List<TextSpan>? spans))
-                    {
-                        spans = [];
-                        taken[line.LineId] = spans;
-                    }
-                    spans.Add(new TextSpan(match.Start, match.End));
+                    AddTaken(taken, line.LineId, new TextSpan(match.Start, match.End));
                 }
             }
             result.TimingsMs["patterns"] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -159,6 +183,31 @@ namespace MSMask.Core
             result.TimingsMs["mask"] = maskMs;
             result.TimingsMs["total"] += maskMs;
             return new MaskedImage(masked, result);
+        }
+
+        /// <summary>
+        /// Determines whether a pattern match shares at least one character with a range of the same line.
+        /// </summary>
+        /// <param name="match">The pattern match.</param>
+        /// <param name="span">The character range.</param>
+        /// <returns><see langword="true"/> if they overlap; ranges that only touch do not overlap.</returns>
+        private static bool OverlapsMatch(PatternMatch match, TextSpan span) =>
+            WrappedCardMatcher.Overlaps(new TextSpan(match.Start, match.End), span);
+
+        /// <summary>
+        /// Records a character range of a line as already detected, so that NER skips it.
+        /// </summary>
+        /// <param name="taken">The detected ranges, per line id.</param>
+        /// <param name="lineId">The line that contains the range.</param>
+        /// <param name="span">The detected range.</param>
+        private static void AddTaken(Dictionary<int, List<TextSpan>> taken, int lineId, TextSpan span)
+        {
+            if (!taken.TryGetValue(lineId, out List<TextSpan>? spans))
+            {
+                spans = [];
+                taken[lineId] = spans;
+            }
+            spans.Add(span);
         }
     }
 }

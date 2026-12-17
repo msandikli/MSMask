@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "MSMask.Cli": {
+      "commandName": "Project",
+      "commandLineArgs": "eval data\\dev\\labels.json --ner --out results\\rerun_20261125\\tesseract_ner",
+      "workingDirectory": "C:\\Users\\Mehmet\\source\\repos\\MSMask"
+    }
+  }
+}

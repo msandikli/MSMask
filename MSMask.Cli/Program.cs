@@ -2,6 +2,7 @@
 
 namespace MSMask.Cli
 {
+    // dotnet run --project MSMask.Cli -- mask "C:\Users\Mehmet\source\repos\MSMask\data\dev\images\0100.png" "$env:USERPROFILE\Desktop\cikti.png" --ner
     /// <summary>
     /// The entry point of the command-line tool.
     /// </summary>
