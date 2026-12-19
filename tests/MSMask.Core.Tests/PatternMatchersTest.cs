@@ -114,6 +114,39 @@ namespace MSMask.Core.Tests
         }
 
         /// <summary>
+        /// A 12-digit Maestro card is found whether it is written together or as 4-4-4.
+        /// </summary>
+        [Theory]
+        [InlineData("Maestro 675900000000 12/27", "675900000000")]
+        [InlineData("Maestro 6759 0000 0000 12/27", "6759 0000 0000")]
+        public void FindMatches_TwelveDigitMaestro_IsCard(string text, string card)
+        {
+            Assert.Equal([(Kinds.KrediKarti, card)], KindsTexts(text));
+        }
+
+        /// <summary>
+        /// The last three groups of this tracking number pass the Luhn check and start with 66, but a
+        /// 12-digit card next to another group of four is only a piece of a longer number.
+        /// </summary>
+        [Fact]
+        public void FindMatches_TwelveDigitsInsideLongerNumber_IsNotCard()
+        {
+            Assert.True(Validators.LuhnValid("6689 3740 7785"));
+            Assert.Empty(KindsTexts("Takip No: 4103 6689 3740 7785"));
+        }
+
+        /// <summary>
+        /// 905321234569 passes the Luhn check, but a 12-digit card must start with 50 or 56–69.
+        /// The number is therefore left to the phone rules, which find it with the 90 prefix.
+        /// </summary>
+        [Fact]
+        public void FindMatches_TwelveDigitsWithPhonePrefix_IsPhone()
+        {
+            Assert.True(Validators.LuhnValid("905321234569"));
+            Assert.Equal([(Kinds.Telefon, "905321234569")], KindsTexts("Tel 905321234569"));
+        }
+
+        /// <summary>
         /// 10 + 3 + 3 digits add up to 16 and happen to pass Luhn, but this is not a card layout.
         /// </summary>
         [Theory]
@@ -176,7 +209,10 @@ namespace MSMask.Core.Tests
         [InlineData(new[] { 4, 4, 4, 4, 3 }, true)]
         [InlineData(new[] { 4, 6, 5 }, true)]
         [InlineData(new[] { 4, 6, 4 }, true)]
-        [InlineData(new[] { 12 }, false)]
+        [InlineData(new[] { 12 }, true)]
+        [InlineData(new[] { 4, 4, 4 }, true)]
+        [InlineData(new[] { 11 }, false)]
+        [InlineData(new[] { 4, 4, 3 }, false)]
         [InlineData(new[] { 20 }, false)]
         [InlineData(new[] { 10, 3, 3 }, false)]
         [InlineData(new[] { 4, 4, 4, 4, 4 }, false)]

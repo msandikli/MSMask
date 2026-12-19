@@ -176,15 +176,15 @@ namespace MSMask.Core
         /// <remarks>
         /// Starting from the rightmost digit, every second digit is doubled; if the result is greater
         /// than 9, 9 is subtracted. The sum of all digits must be divisible by 10.
-        /// Only numbers with 13 to 19 digits are accepted. Non-digit characters are ignored,
+        /// Only numbers with 12 to 19 digits are accepted (ISO/IEC 7812 allows 12-digit Maestro cards). Non-digit characters are ignored,
         /// so <c>"4111 1111 1111 1111"</c> and <c>"4111-1111-1111-1111"</c> are both accepted.
         /// </remarks>
         /// <param name="text">The text that contains the card number.</param>
-        /// <returns><see langword="true"/> if the number has 13–19 digits and passes the Luhn check; otherwise <see langword="false"/>.</returns>
+        /// <returns><see langword="true"/> if the number has 12–19 digits and passes the Luhn check; otherwise <see langword="false"/>.</returns>
         public static bool LuhnValid(string text)
         {
             string s = DigitsOf(text);
-            if (s.Length < 13 || s.Length > 19)
+            if (s.Length < 12 || s.Length > 19)
             {
                 return false;
             }

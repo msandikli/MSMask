@@ -3,7 +3,8 @@
 namespace MSMask.Core.Rules
 {
     /// <summary>
-    /// Builds the rules that find Turkish phone numbers (mobile and landline).
+    /// Builds the rules that find phone numbers: Turkish numbers (mobile and landline) and numbers in the
+    /// international format of other countries.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -16,6 +17,12 @@ namespace MSMask.Core.Rules
     /// </para>
     /// <para>
     /// OCR tolerances: "+" read as "4" or "*", and the leading "0" read as "O" or "o".
+    /// </para>
+    /// <para>
+    /// A number of another country is only found in the international format: "+", a country code
+    /// of 1–3 digits and the national number, 8–15 digits in total (ITU-T E.164), for example
+    /// <c>+44 20 7946 0958</c> or <c>+91 1472004612</c>. Without the "+" it cannot be told apart from
+    /// any other long number.
     /// </para>
     /// </remarks>
     public static class PhoneRules
@@ -47,9 +54,17 @@ namespace MSMask.Core.Rules
             "|(?<![A-Za-z0-9+])[Oo](?=" + Sep + "\\(?\\s?[2-58]))";
 
         /// <summary>
+        /// A number in the international format of a country other than Turkey (+90 is left to the Turkish
+        /// rules): "+", a country code and up to five digit groups, each optionally in parentheses and
+        /// separated by one space, "." or "-".
+        /// </summary>
+        private const string International =
+            "(?<![0-9A-Za-z+])\\+(?!\\s?90)[1-9][0-9]{0,2}(?:[ .\\-]?\\(?[0-9]{1,14}\\)?){1,5}(?![0-9])";
+
+        /// <summary>
         /// Creates the phone rules in the order they are run.
         /// </summary>
-        /// <returns>A new list of three rules, all with priority 5.</returns>
+        /// <returns>A new list of four rules, all with priority 5.</returns>
         public static List<PatternRule> Create() =>
         [
             // 0532 123 45 67, +90 532 123 45 67, 0 (532) 123-45-67
@@ -61,6 +76,9 @@ namespace MSMask.Core.Rules
             // (532) 123 45 67 and 532 123 45 67; a separator after the area code is required.
             new RegexRule("phone_bare", Kinds.Telefon, 5, PatternRule.CreateRegex(
                 "(?<![0-9+])(?:\\(\\s?" + Area + "\\s?\\)\\s?|" + Area + "[ .\\-])" + Rest)),
+            // +44 20 7946 0958, +1 (555) 123-4567, +91 1472004612
+            new RegexRule("phone_intl", Kinds.Telefon, 5, PatternRule.CreateRegex(International),
+                filter: t => t.Count(char.IsAsciiDigit) is >= 8 and <= 15),
         ];
     }
 }

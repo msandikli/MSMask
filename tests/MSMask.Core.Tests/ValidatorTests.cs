@@ -75,6 +75,7 @@ namespace MSMask.Core.Tests
         [InlineData("4111 1111 1111 1111")]
         [InlineData("5555-5555-5555-4444")]
         [InlineData("378282246310005")] // 15-digit American Express
+        [InlineData("675900000000")] // 12-digit Maestro
         public void LuhnValid_ValidCards_ReturnsTrue(string text)
         {
             Assert.True(Validators.LuhnValid(text));
@@ -86,7 +87,7 @@ namespace MSMask.Core.Tests
         [Theory]
         [InlineData("4111111111111112")] // Luhn fails
         [InlineData("1234567812345678")] // Luhn fails
-        [InlineData("411111111111")] // 12 digits
+        [InlineData("41111111111")] // 11 digits
         [InlineData("41111111111111111111")] // 20 digits
         public void LuhnValid_InvalidCards_ReturnsFalse(string text)
         {

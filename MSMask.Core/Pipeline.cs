@@ -120,7 +120,7 @@ namespace MSMask.Core
                 // - the lower part was found by any rule (for example two cards listed one under the other);
                 // - the upper part belongs to another kind (an IBAN, a phone number);
                 // - the upper part is already a full-length card of 16 or more digits.
-                // Only a short card found in the upper part (13-15 digits) is treated as a piece of a longer number.
+                // Only a short card found in the upper part (12-15 digits) is treated as a piece of a longer number.
                 bool claimed = lowerMatches.Any(m => OverlapsMatch(m, wrapped.LowerSpan))
                     || upperMatches.Any(m => OverlapsMatch(m, wrapped.UpperSpan)
                         && (m.Kind != Kinds.KrediKarti || m.Text.Count(char.IsAsciiDigit) >= 16));
