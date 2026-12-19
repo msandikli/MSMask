@@ -1,7 +1,7 @@
 {
   "engine": "tesseract",
   "checksum": true,
-  "dataset": "data/dev/labels.json",
+  "dataset": "data\\dev\\labels.json",
   "image_count": 150,
   "kinds": [
     "TCKN",
@@ -9,7 +9,8 @@
     "EPOSTA",
     "IBAN",
     "KREDI_KARTI",
-    "API_ANAHTARI"
+    "API_ANAHTARI",
+    "ADRES"
   ],
   "iou_threshold": 0.5,
   "cover_threshold": 0.95,
@@ -79,28 +80,39 @@
       "recall": 0.9710144927536232,
       "f1": 0.9548693586698337,
       "protection": 0.9033816425120773
+    },
+    "ADRES": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "protected": 27,
+      "total": 27,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "protection": 1
     }
   },
   "micro": {
-    "tp": 1038,
+    "tp": 1065,
     "fp": 13,
     "fn": 28,
-    "protected": 1022,
-    "total": 1066,
-    "precision": 0.9876308277830638,
-    "recall": 0.9737335834896811,
-    "f1": 0.9806329711856401,
-    "protection": 0.9587242026266416
+    "protected": 1049,
+    "total": 1093,
+    "precision": 0.9879406307977736,
+    "recall": 0.9743824336688015,
+    "f1": 0.981114693689544,
+    "protection": 0.959743824336688
   },
-  "macro_f1": 0.9820647400775386,
+  "macro_f1": 0.9846269200664617,
   "latency": {
-    "mean": 863.8905393333337,
-    "median": 802.54935,
-    "p95": 1470.9713599999998,
+    "mean": 729.3834780000001,
+    "median": 686.0924500000001,
+    "p95": 1163.997935,
     "stages_mean": {
-      "lines": 0.5221053333333335,
-      "ocr": 860.4454146666662,
-      "patterns": 2.8937600000000008
+      "lines": 0.4155426666666664,
+      "ocr": 725.2224406666669,
+      "patterns": 3.722712
     }
   },
   "config_name": "tesseract"

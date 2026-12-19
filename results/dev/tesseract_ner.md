@@ -1,6 +1,6 @@
 ### tesseract+ner
 
-Dataset: `data/dev/labels.json` (150 images), IoU >= 0.5, protection threshold 95%
+Dataset: `data\dev\labels.json` (150 images), IoU >= 0.5, protection threshold 95%
 
 | Kind | TP | FP | FN | Precision | Recall | F1 | Protection |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -10,8 +10,9 @@ Dataset: `data/dev/labels.json` (150 images), IoU >= 0.5, protection threshold 9
 | IBAN | 147 | 0 | 3 | 1.000 | 0.980 | 0.990 | 0.980 (147/150) |
 | KREDI_KARTI | 149 | 0 | 2 | 1.000 | 0.987 | 0.993 | 0.987 (149/151) |
 | API_ANAHTARI | 201 | 13 | 6 | 0.939 | 0.971 | 0.955 | 0.908 (188/207) |
-| KISI_ADI | 551 | 33 | 57 | 0.943 | 0.906 | 0.924 | 0.900 (547/608) |
-| KONUM | 210 | 48 | 18 | 0.814 | 0.921 | 0.864 | 0.943 (215/228) |
-| **Total (micro)** | 1799 | 94 | 103 | **0.950** | **0.946** | **0.948** | **0.938** |
+| ADRES | 27 | 0 | 0 | 1.000 | 1.000 | 1.000 | 1.000 (27/27) |
+| KISI_ADI | 551 | 32 | 57 | 0.945 | 0.906 | 0.925 | 0.900 (547/608) |
+| KONUM | 210 | 20 | 18 | 0.913 | 0.921 | 0.917 | 0.943 (215/228) |
+| **Total (micro)** | 1826 | 65 | 103 | **0.966** | **0.947** | **0.956** | **0.939** |
 
-Macro F1: 0.960 · Latency (ms): mean 1425, median 1174, p95 3076 · Stage means: lines 0, ner 717, ocr 704, patterns 3
+Macro F1: 0.971 · Latency (ms): mean 1738, median 1542, p95 3565 · Stage means: lines 0, ner 789, ocr 945, patterns 4

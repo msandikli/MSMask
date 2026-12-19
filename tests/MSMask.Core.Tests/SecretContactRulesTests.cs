@@ -32,6 +32,10 @@ namespace MSMask.Core.Tests
         [InlineData("0212.345.67.89", Kinds.Telefon, "0212.345.67.89")]
         [InlineData("cep 532 123 45 67", Kinds.Telefon, "532 123 45 67")]
         [InlineData("(532) 123 45 67", Kinds.Telefon, "(532) 123 45 67")]
+        [InlineData("call +44 20 7946 0958 today", Kinds.Telefon, "+44 20 7946 0958")]
+        [InlineData("+1 (555) 123-4567", Kinds.Telefon, "+1 (555) 123-4567")]
+        [InlineData("contact +91 1472004612 now", Kinds.Telefon, "+91 1472004612")]
+        [InlineData("+211 9612363682", Kinds.Telefon, "+211 9612363682")]
         [InlineData("mail: ali.veli@firma.com.tr", Kinds.Eposta, "ali.veli@firma.com.tr")]
         [InlineData("ali@firma. com. tr adresine", Kinds.Eposta, "ali@firma. com. tr")]
         [InlineData("ali @ firma.com yaz", Kinds.Eposta, "ali @ firma.com")]
@@ -125,6 +129,19 @@ namespace MSMask.Core.Tests
         {
             Assert.Empty(KindsTexts("Sipariş no: 5321234567"));
             Assert.Empty(KindsTexts("5321234567", checksum: false));
+        }
+
+        /// <summary>
+        /// A "+" before a short number is a sign or a score, not a phone number: an international number
+        /// needs at least 8 digits.
+        /// </summary>
+        [Theory]
+        [InlineData("Sıcaklık +12 derece")]
+        [InlineData("Skor +12 345")]
+        [InlineData("fark +1.250.000 TL")]
+        public void FindMatches_ShortNumberAfterPlus_IsNotPhone(string text)
+        {
+            Assert.DoesNotContain(KindsTexts(text), m => m.Kind == Kinds.Telefon);
         }
 
         /// <summary>

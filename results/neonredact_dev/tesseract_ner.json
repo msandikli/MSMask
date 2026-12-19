@@ -1,0 +1,144 @@
+{
+  "engine": "tesseract+ner",
+  "checksum": true,
+  "dataset": "data\\neonredact_dev\\labels.json",
+  "image_count": 100,
+  "kinds": [
+    "TCKN",
+    "TELEFON",
+    "EPOSTA",
+    "IBAN",
+    "KREDI_KARTI",
+    "API_ANAHTARI",
+    "ADRES",
+    "KISI_ADI",
+    "KONUM"
+  ],
+  "iou_threshold": 0.5,
+  "cover_threshold": 0.95,
+  "per_kind": {
+    "TCKN": {
+      "tp": 22,
+      "fp": 1,
+      "fn": 0,
+      "protected": 22,
+      "total": 22,
+      "precision": 0.9565217391304348,
+      "recall": 1,
+      "f1": 0.9777777777777777,
+      "protection": 1
+    },
+    "TELEFON": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "protected": 28,
+      "total": 28,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "protection": 1
+    },
+    "EPOSTA": {
+      "tp": 22,
+      "fp": 7,
+      "fn": 0,
+      "protected": 22,
+      "total": 22,
+      "precision": 0.7586206896551724,
+      "recall": 1,
+      "f1": 0.8627450980392156,
+      "protection": 1
+    },
+    "IBAN": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "protected": 10,
+      "total": 10,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "protection": 1
+    },
+    "KREDI_KARTI": {
+      "tp": 12,
+      "fp": 3,
+      "fn": 0,
+      "protected": 12,
+      "total": 12,
+      "precision": 0.8,
+      "recall": 1,
+      "f1": 0.888888888888889,
+      "protection": 1
+    },
+    "API_ANAHTARI": {
+      "tp": 0,
+      "fp": 5,
+      "fn": 0,
+      "protected": 0,
+      "total": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "protection": 0
+    },
+    "ADRES": {
+      "tp": 14,
+      "fp": 11,
+      "fn": 8,
+      "protected": 15,
+      "total": 22,
+      "precision": 0.56,
+      "recall": 0.6363636363636364,
+      "f1": 0.5957446808510639,
+      "protection": 0.6818181818181818
+    },
+    "KISI_ADI": {
+      "tp": 113,
+      "fp": 5,
+      "fn": 11,
+      "protected": 108,
+      "total": 124,
+      "precision": 0.9576271186440678,
+      "recall": 0.9112903225806451,
+      "f1": 0.9338842975206612,
+      "protection": 0.8709677419354839
+    },
+    "KONUM": {
+      "tp": 0,
+      "fp": 56,
+      "fn": 0,
+      "protected": 0,
+      "total": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "protection": 0
+    }
+  },
+  "micro": {
+    "tp": 221,
+    "fp": 90,
+    "fn": 19,
+    "protected": 217,
+    "total": 240,
+    "precision": 0.7106109324758842,
+    "recall": 0.9208333333333333,
+    "f1": 0.8021778584392014,
+    "protection": 0.9041666666666667
+  },
+  "macro_f1": 0.6916175538285465,
+  "latency": {
+    "mean": 495.8321200000001,
+    "median": 439.3998,
+    "p95": 1070.0002249999998,
+    "stages_mean": {
+      "lines": 0.36271399999999987,
+      "ner": 135.76859299999998,
+      "ocr": 355.69390300000015,
+      "patterns": 3.9797110000000013
+    }
+  },
+  "config_name": "tesseract+ner"
+}
