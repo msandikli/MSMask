@@ -237,7 +237,7 @@ to test the system on data it was not tuned on. All runs use rules + NER.
 
 Development splits of NeonRedact-TR and WikiANN-tr are in `results/neonredact_dev/` and `results/wikiann_dev/`.
 
-The data sets themselves (`data/`) are not in the repository; only the result reports are
+The data sets themselves (`data/`) are not in the repository; only the result reports are.
 
 ## Project layout
 
