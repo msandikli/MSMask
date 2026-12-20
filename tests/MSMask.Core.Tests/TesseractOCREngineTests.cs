@@ -11,6 +11,39 @@ namespace MSMask.Core.Tests
     public class TesseractOCREngineTests
     {
         /// <summary>
+        /// In an image that is half dark and half light, only the dark half is inverted and brightened, so both
+        /// halves end up with a light background and the light half is not changed.
+        /// </summary>
+        [Fact]
+        public void InvertDarkRegions_MixedImage_InvertsOnlyTheDarkPart()
+        {
+            const int width = 200;
+            const int height = 60;
+            byte[] gray = new byte[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    gray[y * width + x] = x < width / 2 ? (byte)20 : (byte)240;
+                }
+            }
+
+            OcrImagePreparer.InvertDarkRegions(gray, width, height);
+
+            Assert.Equal(255, gray[30 * width + 10]);
+            Assert.Equal(240, gray[30 * width + 190]);
+        }
+
+        /// <summary>
+        /// Gray values that do not match the image size are rejected.
+        /// </summary>
+        [Fact]
+        public void InvertDarkRegions_WrongLength_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => OcrImagePreparer.InvertDarkRegions(new byte[5], 2, 2));
+        }
+
+        /// <summary>
         /// Draws lines of text the way they would appear in a screenshot.
         /// </summary>
         /// <param name="lines">The lines to draw, from top to bottom.</param>
@@ -158,5 +191,46 @@ namespace MSMask.Core.Tests
 
             Assert.Equal([Kinds.Iban], result.Detections.Select(d => d.Kind));
         }
+
+        /// <summary>
+        /// A band count below one is rejected before any model is loaded.
+        /// </summary>
+        [Fact]
+        public void Constructor_ZeroBands_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TesseractOCREngine(bandCount: 0));
+        }
+
+        /// <summary>
+        /// Real OCR: an image read in three bands gives every drawn line exactly once, at its own place, also the
+        /// lines that a band border cuts.
+        /// </summary>
+        /// <remarks>
+        /// The words are not compared one by one, because Tesseract sometimes joins "123 45 01" into one word;
+        /// the text of each line is compared without spaces.
+        /// </remarks>
+        [TesseractFact]
+        public async Task ReadAsync_InBands_ReadsEveryLineOnce()
+        {
+            string[] lines = Enumerable.Range(1, 12).Select(i => $"No {i}: 0532 123 45 {i:00}").ToArray();
+            using SKBitmap image = Render(lines);
+            using var engine = new TesseractOCREngine(bandCount: 3);
+
+            IReadOnlyList<Token> tokens = await engine.ReadAsync(image);
+
+            Assert.Equal(lines.Select(l => l.Replace(" ", "")), Rows(tokens));
+        }
+
+        /// <summary>
+        /// Joins the words of each drawn line, left to right and without spaces.
+        /// </summary>
+        /// <param name="tokens">The words read from an image made by <see cref="Render"/>.</param>
+        /// <returns>The text of every line that has words, from top to bottom.</returns>
+        private static string[] Rows(IReadOnlyList<Token> tokens) =>
+            tokens.GroupBy(t => (int)Math.Round(t.Box.Y0 / 44.0))
+                .OrderBy(g => g.Key)
+                .Select(g => string.Concat(g.OrderBy(t => t.Box.X0).Select(t => t.Text)))
+                .ToArray();
+
     }
 }

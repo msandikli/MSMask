@@ -229,30 +229,42 @@ namespace MSMask.Core.Ner
         /// </summary>
         /// <param name="texts">The texts.</param>
         /// <param name="cancellationToken">A token that cancels the work between batches.</param>
-        /// <returns>One entity list per text.</returns>
+        /// <returns>One entity list per text, in the order of <paramref name="texts"/>.</returns>
+        /// <remarks>
+        /// Every text in a batch is padded to the length of the longest one, so a single long line would make the
+        /// model process every short line of its batch at full length. The texts are therefore sorted by their
+        /// number of pieces and batched in that order; the padding does not change the predictions, because the
+        /// attention mask hides it.
+        /// </remarks>
         private IReadOnlyList<IReadOnlyList<NerEntity>> Recognize(IReadOnlyList<string> texts, CancellationToken cancellationToken)
         {
+            var pieces = new List<WordPiece>[texts.Count];
+            for (int i = 0; i < texts.Count; i++)
+            {
+                pieces[i] = _tokenizer.Tokenize(texts[i]);
+                if (pieces[i].Count > MaxSequenceLength - 2)
+                {
+                    // Room is kept for [CLS] and [SEP]; the rest of a very long text is not read.
+                    pieces[i].RemoveRange(MaxSequenceLength - 2, pieces[i].Count - (MaxSequenceLength - 2));
+                }
+            }
+            int[] order = Enumerable.Range(0, texts.Count).OrderBy(i => pieces[i].Count).ToArray();
+
             var results = new IReadOnlyList<NerEntity>[texts.Count];
-            for (int first = 0; first < texts.Count; first += BatchSize)
+            for (int first = 0; first < order.Length; first += BatchSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int count = Math.Min(BatchSize, texts.Count - first);
+                int count = Math.Min(BatchSize, order.Length - first);
                 var batch = new List<List<WordPiece>>(count);
                 for (int i = 0; i < count; i++)
                 {
-                    List<WordPiece> pieces = _tokenizer.Tokenize(texts[first + i]);
-                    if (pieces.Count > MaxSequenceLength - 2)
-                    {
-                        // Room is kept for [CLS] and [SEP]; the rest of a very long text is not read.
-                        pieces.RemoveRange(MaxSequenceLength - 2, pieces.Count - (MaxSequenceLength - 2));
-                    }
-                    batch.Add(pieces);
+                    batch.Add(pieces[order[first + i]]);
                 }
 
                 List<List<TokenPrediction>> predictions = Predict(batch);
                 for (int i = 0; i < count; i++)
                 {
-                    results[first + i] = EntityAggregator.Aggregate(predictions[i]);
+                    results[order[first + i]] = EntityAggregator.Aggregate(predictions[i]);
                 }
             }
             return results;

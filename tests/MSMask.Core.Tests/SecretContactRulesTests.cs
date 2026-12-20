@@ -97,6 +97,28 @@ namespace MSMask.Core.Tests
         }
 
         /// <summary>
+        /// Text that only looks like a misread address is not an e-mail address: a web site in parentheses after
+        /// a space, a company domain after a word, and a comma after a correct address.
+        /// </summary>
+        [Theory]
+        [InlineData("Web sitesi (www.firma.com.tr) adresinde")]
+        [InlineData("Bize firma.com üzerinden ulaşın")]
+        [InlineData("Detaylar için gmail ayarlarına bakın")]
+        public void FindMatches_LooksLikeMisreadAddress_IsNotEmail(string text)
+        {
+            Assert.DoesNotContain(KindsTexts(text), m => m.Kind == Kinds.Eposta);
+        }
+
+        /// <summary>
+        /// A comma after an address is not read as a misread ".com".
+        /// </summary>
+        [Fact]
+        public void FindMatches_CommaAfterAddress_KeepsAddress()
+        {
+            Assert.Equal([(Kinds.Eposta, "ali@x.com")], KindsTexts("ali@x.com, veli@"));
+        }
+
+        /// <summary>
         /// A card number followed by a phone number gives two separate matches.
         /// </summary>
         [Fact]
@@ -132,11 +154,24 @@ namespace MSMask.Core.Tests
         }
 
         /// <summary>
+        /// A 13-digit number that starts with "430" or "490" is a phone number only when an area code follows:
+        /// an invoice number such as 4301234567890 is not.
+        /// </summary>
+        [Fact]
+        public void FindMatches_MisreadPrefixWithoutAreaCode_IsNotPhone()
+        {
+            Assert.DoesNotContain(KindsTexts("Fatura no 4301234567890"), m => m.Kind == Kinds.Telefon);
+            Assert.DoesNotContain(KindsTexts("Fatura no 4901234567890"), m => m.Kind == Kinds.Telefon);
+        }
+
+        /// <summary>
         /// A "+" before a short number is a sign or a score, not a phone number: an international number
         /// needs at least 8 digits.
         /// </summary>
         [Theory]
         [InlineData("Sıcaklık +12 derece")]
+        [InlineData("+90 538 873 908")] // nine national digits after "+90"
+        [InlineData("+90 1388 739083")] // no area code
         [InlineData("Skor +12 345")]
         [InlineData("fark +1.250.000 TL")]
         public void FindMatches_ShortNumberAfterPlus_IsNotPhone(string text)
@@ -149,10 +184,18 @@ namespace MSMask.Core.Tests
         /// </summary>
         [Theory]
         [InlineData("4905326901354", Kinds.Telefon, "4905326901354")] // "+" read as "4"
+        [InlineData("+905388739083 yerine 4305338739083", Kinds.Telefon, "4305338739083")] // "+" read as "4", "9" as "3"
         [InlineData("numarası O (531) 661 74 28", Kinds.Telefon, "O (531) 661 74 28")] // "0" read as "O"
+        [InlineData("Saygılarımla *905388 739083", Kinds.Telefon, "*905388 739083")] // "+" read as "*", the run cut in two
+        [InlineData("+90 53887 39083", Kinds.Telefon, "+90 53887 39083")] // the run cut in two
         [InlineData("Bana akdora68 ©posta.net üzerinden", Kinds.Eposta, "akdora68 ©posta.net")] // "@" read as "©"
         [InlineData("login ok user=thayrioglu&gmail.com ip=10.1.2.3", Kinds.Eposta, "thayrioglu&gmail.com")]
         [InlineData("ilperakca(©yahoo.com", Kinds.Eposta, "ilperakca(©yahoo.com")]
+        [InlineData("Kimden: Gülder Arslan <gulderarslan@outlook,cam>", Kinds.Eposta, "gulderarslan@outlook,cam")] // "." read as ","
+        [InlineData("Kime: destek gmail.com", Kinds.Eposta, "destek gmail.com")] // "@" read as a space
+        [InlineData("tezcan demirel hotmail.com", Kinds.Eposta, "demirel hotmail.com")]
+        [InlineData("kader hayrioglu(sirket.com. Yarın bakarsın", Kinds.Eposta, "hayrioglu(sirket.com")] // "@" read as "("
+        [InlineData("hamiyet akgunduz(ösirket.com", Kinds.Eposta, "akgunduz(ösirket.com")]
         [InlineData("AlzagTFRihkLD8O5CwLWP8vLOSBNcYK3kLPsrxk", Kinds.ApiAnahtari, "AlzagTFRihkLD8O5CwLWP8vLOSBNcYK3kLPsrxk")] // "AIza" read as "Alza"
         [InlineData("ghp w25dgBgEcNwXp6HSBcTKLUİZcıwLfXaNSCcP", Kinds.ApiAnahtari, "ghp w25dgBgEcNwXp6HSBcTKLUİZcıwLfXaNSCcP")] // Turkish letters
         [InlineData("aws anahtarı: AKIA66C7XEGAİMOJ6641", Kinds.ApiAnahtari, "AKIA66C7XEGAİMOJ6641")]

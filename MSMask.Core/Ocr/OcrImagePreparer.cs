@@ -9,7 +9,10 @@ namespace MSMask.Core.Ocr
     /// <remarks>
     /// <para>
     /// OCR models are trained mostly on dark text on a light background, so light text on a dark theme is read
-    /// much worse. An image whose average brightness is below the middle (128) is therefore inverted.
+    /// much worse. Dark regions are therefore inverted. The decision is made for every pixel from the average
+    /// brightness around it (see <see cref="InvertDarkRegions"/>), not once for the whole image: a screenshot of
+    /// a whole monitor often shows a light window on a dark desktop or next to a dark editor, and inverting
+    /// the whole image would turn the text of the light window into light text on a dark background.
     /// </para>
     /// <para>
     /// Screen text is small (often 11–14 px high), smaller than the text the models are tuned for, so the image
@@ -22,6 +25,13 @@ namespace MSMask.Core.Ocr
         /// The average brightness below which an image is treated as a dark theme.
         /// </summary>
         public const double DarkThreshold = 128.0;
+
+        /// <summary>
+        /// The half size, in pixels, of the square around a pixel whose average brightness decides whether the
+        /// pixel is inverted. The square (49 × 49 px) is several times taller than a line of screen text, so the
+        /// background, not the letters, decides.
+        /// </summary>
+        public const int LocalRadius = 24;
 
         /// <summary>
         /// Converts an image to 8-bit grayscale.
@@ -98,11 +108,74 @@ namespace MSMask.Core.Ocr
         }
 
         /// <summary>
-        /// Prepares an image for OCR: grayscale, inverted when dark, and resized.
+        /// Inverts, in place, every pixel whose surroundings are dark, so that light text on a dark background
+        /// becomes dark text on a light background while light regions stay as they are. An inverted pixel is also
+        /// brightened so that the background of the region becomes white.
+        /// </summary>
+        /// <param name="gray">The gray values returned by <see cref="ToGray"/>, row by row.</param>
+        /// <param name="width">The width of the image in pixels.</param>
+        /// <param name="height">The height of the image in pixels.</param>
+        /// <param name="radius">The half size of the square whose average brightness is compared with <see cref="DarkThreshold"/>.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="gray"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="gray"/> does not hold <c>width * height</c> values.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="radius"/> is negative.</exception>
+        /// <remarks>
+        /// The averages are computed with a summed-area table, so the cost does not depend on the radius. Near the
+        /// image edge the square is cut to the part inside the image. An image that is light everywhere is not
+        /// changed; an image that is dark everywhere is inverted completely.
+        /// </remarks>
+        public static void InvertDarkRegions(byte[] gray, int width, int height, int radius = LocalRadius)
+        {
+            ArgumentNullException.ThrowIfNull(gray);
+            ArgumentOutOfRangeException.ThrowIfNegative(radius);
+            if (width < 0 || height < 0 || gray.Length != width * height)
+            {
+                throw new ArgumentException("The gray values do not match the image size.", nameof(gray));
+            }
+
+            // sums[(y + 1) * (width + 1) + (x + 1)] is the sum of all values above and to the left of (x, y), inclusive.
+            int stride = width + 1;
+            var sums = new long[stride * (height + 1)];
+            for (int y = 0; y < height; y++)
+            {
+                long rowSum = 0;
+                for (int x = 0; x < width; x++)
+                {
+                    rowSum += gray[y * width + x];
+                    sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + rowSum;
+                }
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                int top = Math.Max(0, y - radius);
+                int bottom = Math.Min(height, y + radius + 1);
+                for (int x = 0; x < width; x++)
+                {
+                    int left = Math.Max(0, x - radius);
+                    int right = Math.Min(width, x + radius + 1);
+                    long sum = sums[bottom * stride + right] - sums[top * stride + right]
+                        - sums[bottom * stride + left] + sums[top * stride + left];
+                    long count = (long)(bottom - top) * (right - left);
+                    if (sum < DarkThreshold * count)
+                    {
+                        // After inversion the background of the region is 255 minus its mean, for example a
+                        // purple sidebar becomes mid gray. Stretching by 255 / (255 - mean) makes it white again,
+                        // so the engine's single global threshold does not turn the whole region black.
+                        double mean = (double)sum / count;
+                        double inverted = (255 - gray[y * width + x]) * 255.0 / (255.0 - mean);
+                        gray[y * width + x] = (byte)Math.Min(255.0, Math.Round(inverted));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Prepares an image for OCR: grayscale, dark regions inverted, and resized.
         /// </summary>
         /// <param name="image">The original image.</param>
         /// <param name="scale">The enlargement factor, for example 2.0. Use 1.0 to keep the original size.</param>
-        /// <param name="autoInvert"><see langword="true"/> to invert dark images; <see langword="false"/> to keep them as they are.</param>
+        /// <param name="autoInvert"><see langword="true"/> to invert dark regions; <see langword="false"/> to keep the image as it is.</param>
         /// <returns>A new 8-bit grayscale bitmap. The caller must dispose it.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="scale"/> is not positive.</exception>
@@ -113,9 +186,9 @@ namespace MSMask.Core.Ocr
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
 
             byte[] gray = ToGray(image);
-            if (autoInvert && IsDark(gray))
+            if (autoInvert)
             {
-                Invert(gray);
+                InvertDarkRegions(gray, image.Width, image.Height);
             }
 
             var grayInfo = new SKImageInfo(image.Width, image.Height, SKColorType.Gray8, SKAlphaType.Opaque);
@@ -129,7 +202,7 @@ namespace MSMask.Core.Ocr
         /// </summary>
         /// <param name="image">The original image.</param>
         /// <param name="scale">The enlargement factor, for example 2.0. Use 1.0 to keep the original size.</param>
-        /// <param name="autoInvert"><see langword="true"/> to invert dark images; <see langword="false"/> to keep them as they are.</param>
+        /// <param name="autoInvert"><see langword="true"/> to invert dark regions; <see langword="false"/> to keep the image as it is.</param>
         /// <returns>The PNG bytes of the grayscale, possibly inverted and enlarged image.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="scale"/> is not positive.</exception>

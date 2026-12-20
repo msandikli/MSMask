@@ -41,5 +41,59 @@ namespace MSMask.Tray
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        /// <summary>
+        /// The message Windows sends to a window registered with <see cref="AddClipboardFormatListener"/> when
+        /// the contents of the clipboard change.
+        /// </summary>
+        public const int WM_CLIPBOARDUPDATE = 0x031D;
+
+        /// <summary>
+        /// The parent handle that makes a window a message-only window: it is never shown and only receives messages.
+        /// </summary>
+        public static readonly IntPtr HWND_MESSAGE = new(-3);
+
+        /// <summary>
+        /// The known-folder identifier of the Screenshots folder, where Windows+PrintScreen and the Snipping Tool
+        /// save their pictures.
+        /// </summary>
+        public static readonly Guid FOLDERID_Screenshots = new("b7bede81-df94-4682-a7d8-57a52620b86f");
+
+        /// <summary>
+        /// Registers a window to receive <see cref="WM_CLIPBOARDUPDATE"/> whenever the clipboard changes.
+        /// </summary>
+        /// <param name="hwnd">The window.</param>
+        /// <returns><see langword="true"/> on success; otherwise <see langword="false"/>.</returns>
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+        /// <summary>
+        /// Removes a window registered with <see cref="AddClipboardFormatListener"/>.
+        /// </summary>
+        /// <param name="hwnd">The window.</param>
+        /// <returns><see langword="true"/> on success; otherwise <see langword="false"/>.</returns>
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+
+        /// <summary>
+        /// Gets the number Windows increases on every change of the clipboard contents.
+        /// </summary>
+        /// <returns>The current clipboard sequence number.</returns>
+        [DllImport("user32.dll")]
+        public static extern uint GetClipboardSequenceNumber();
+
+        /// <summary>
+        /// Gets the path of a known folder, such as the Screenshots folder.
+        /// </summary>
+        /// <param name="rfid">The known-folder identifier.</param>
+        /// <param name="dwFlags">Retrieval flags; 0 for none.</param>
+        /// <param name="hToken">The user token; <see cref="IntPtr.Zero"/> for the current user.</param>
+        /// <param name="ppszPath">The path. The caller must free it with <see cref="Marshal.FreeCoTaskMem"/>.</param>
+        /// <returns>0 (S_OK) on success; an error code otherwise.</returns>
+        [DllImport("shell32.dll")]
+        public static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint dwFlags,
+            IntPtr hToken, out IntPtr ppszPath);
     }
 }
