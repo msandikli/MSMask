@@ -11,6 +11,39 @@ namespace MSMask.Core.Tests
     public class TesseractOCREngineTests
     {
         /// <summary>
+        /// In an image that is half dark and half light, only the dark half is inverted and brightened, so both
+        /// halves end up with a light background and the light half is not changed.
+        /// </summary>
+        [Fact]
+        public void InvertDarkRegions_MixedImage_InvertsOnlyTheDarkPart()
+        {
+            const int width = 200;
+            const int height = 60;
+            byte[] gray = new byte[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    gray[y * width + x] = x < width / 2 ? (byte)20 : (byte)240;
+                }
+            }
+
+            OcrImagePreparer.InvertDarkRegions(gray, width, height);
+
+            Assert.Equal(255, gray[30 * width + 10]);
+            Assert.Equal(240, gray[30 * width + 190]);
+        }
+
+        /// <summary>
+        /// Gray values that do not match the image size are rejected.
+        /// </summary>
+        [Fact]
+        public void InvertDarkRegions_WrongLength_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => OcrImagePreparer.InvertDarkRegions(new byte[5], 2, 2));
+        }
+
+        /// <summary>
         /// Draws lines of text the way they would appear in a screenshot.
         /// </summary>
         /// <param name="lines">The lines to draw, from top to bottom.</param>
