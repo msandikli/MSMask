@@ -30,6 +30,10 @@ namespace MSMask.Core.Tests
         [InlineData("15 Temmuz Sk. No:3 D:8", "15 Temmuz Sk. No:3 D:8")]
         [InlineData("75. Yıl Cd. No:21A", "75. Yıl Cd. No:21A")]
         [InlineData("Bağdat Caddesi'nde buluşalım", "Bağdat Caddesi")]
+        [InlineData("Evka-4 Mahallesi 138/1 Sokak No:6 D:12 Bornova/İzmir", "Evka-4 Mahallesi 138/1 Sokak No:6 D:12")]
+        [InlineData("Kemalpaşa OSB 3. Cadde No:44 Kemalpaşa/İzmir", "Kemalpaşa OSB 3. Cadde No:44")]
+        [InlineData("Işıkkent Ayakkabıcılar Sitesi 4. Blok No:12 Bornova", "Işıkkent Ayakkabıcılar Sitesi 4. Blok No:12")]
+        [InlineData("Tırazlı Mahallesi 214 ada 7 parsel'deki arazi", "Tırazlı Mahallesi 214 ada 7 parsel")]
         public void FindMatches_StreetAddress_IsFound(string text, string value)
         {
             Assert.Contains((Kinds.Adres, value), KindsTexts(text));
@@ -47,6 +51,15 @@ namespace MSMask.Core.Tests
         }
 
         /// <summary>
+        /// A word with an apostrophe in front of the street name, such as the owner's name, is not masked with it.
+        /// </summary>
+        [Fact]
+        public void FindMatches_PossessiveBeforeAddress_IsNotIncluded()
+        {
+            Assert.Equal([(Kinds.Adres, "Tırazlı Mahallesi")], KindsTexts("İsmail Ünlü'nün Tırazlı Mahallesi"));
+        }
+
+        /// <summary>
         /// Only the code of a postal code field is masked.
         /// </summary>
         [Theory]
@@ -59,7 +72,8 @@ namespace MSMask.Core.Tests
 
         /// <summary>
         /// Lines that only look like addresses are not reported: a number after another label, a lower-case
-        /// word before a street type, a street type inside a longer word, and a postal code that is too long.
+        /// word before a street type, a street type inside a longer word, a postal code that is too long, an estate
+        /// name without a street part, and a land registry number without a street part.
         /// </summary>
         [Theory]
         [InlineData("Fatura No: 104")]
@@ -69,6 +83,9 @@ namespace MSMask.Core.Tests
         [InlineData("Sokaklar boştu")]
         [InlineData("Posta Kodu: 347101")]
         [InlineData("Karşıyaka / İzmir")]
+        [InlineData("Web Sitesi")]
+        [InlineData("Haber Sitesi'nde okudum")]
+        [InlineData("214 ada 7 parsel")]
         public void FindMatches_NotAnAddress_IsIgnored(string text)
         {
             Assert.DoesNotContain(KindsTexts(text), m => m.Kind == Kinds.Adres);
