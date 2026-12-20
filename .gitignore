@@ -312,10 +312,6 @@ paket-files/
 # CodeRush personal settings
 .cr/personal
 
-# Python Tools for Visual Studio (PTVS)
-__pycache__/
-*.pyc
-
 # Cake - Uncomment if you are using it
 # tools/**
 # !tools/packages.config
@@ -362,8 +358,15 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
+# MSMask: data sets and the NER model are too large for Git; error lists contain label texts
 /data/
 
 /results/**/*_errors.jsonl
 
 /models/
+
+# Editor and Windows files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
