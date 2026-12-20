@@ -29,6 +29,30 @@ namespace MSMask.Tray
         }
 
         /// <summary>
+        /// Copies the pixels of a Windows image in any pixel format into a new SkiaSharp bitmap.
+        /// </summary>
+        /// <param name="image">The image, for example one read from the clipboard. It is not changed.</param>
+        /// <returns>A new opaque bitmap with the same pixels. The caller must dispose it.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <see langword="null"/>.</exception>
+        public static SKBitmap FromImage(Image image)
+        {
+            ArgumentNullException.ThrowIfNull(image);
+            if (image is Bitmap { PixelFormat: PixelFormat.Format32bppArgb } argb)
+            {
+                return ToSkBitmap(argb);
+            }
+
+            // Copying the pixels (not blending them) keeps the colours even when the alpha values are missing.
+            using var copy = new Bitmap(image.Width, image.Height, PixelFormat.Format32bppArgb);
+            using (Graphics graphics = Graphics.FromImage(copy))
+            {
+                graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                graphics.DrawImage(image, new Rectangle(0, 0, image.Width, image.Height));
+            }
+            return ToSkBitmap(copy);
+        }
+
+        /// <summary>
         /// Copies the pixels of a Windows bitmap into a new SkiaSharp bitmap.
         /// </summary>
         /// <param name="bitmap">A bitmap in <see cref="PixelFormat.Format32bppArgb"/>.</param>

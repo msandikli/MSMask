@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using MSMask.Core;
+using MSMask.Core.AutoMasking;
 using SkiaSharp;
 
 namespace MSMask.Tray
@@ -19,6 +20,11 @@ namespace MSMask.Tray
     /// When the user presses the shortcut or chooses the menu item, the monitor under the mouse pointer is
     /// captured and masked. The masked image is copied to the clipboard and saved as a PNG file in
     /// <see cref="OutputFolder"/>. The original screenshot is never written to disk.
+    /// </para>
+    /// <para>
+    /// While the application runs, screenshots taken by other programs (PrintScreen, Windows+Shift+S, the
+    /// Snipping Tool) are masked automatically on the clipboard and in the Screenshots folder; see
+    /// <see cref="AutoMasker"/>. A menu item turns this off and on; it is on when the application starts.
     /// </para>
     /// </remarks>
     public sealed class TrayApplicationContext : ApplicationContext
@@ -55,14 +61,26 @@ namespace MSMask.Tray
         private readonly Task<MaskingService> _serviceTask;
 
         /// <summary>
-        /// A value indicating whether a screenshot is being processed. A second request is ignored until the
-        /// first one is finished.
+        /// Lets only one image be masked at a time, whether it comes from the shortcut, the clipboard or the
+        /// screenshots folder.
+        /// </summary>
+        private readonly SerialWorkQueue _queue = new();
+
+        /// <summary>
+        /// Masks screenshots taken by other programs, or <see langword="null"/> when the clipboard cannot be watched.
+        /// </summary>
+        private readonly AutoMasker? _autoMasker;
+
+        /// <summary>
+        /// A value indicating whether a shortcut screenshot is being processed. A second press is ignored until
+        /// the first one is finished.
         /// </summary>
         private bool _busy;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TrayApplicationContext"/> class, shows the icon,
-        /// registers the keyboard shortcut and starts loading the masking service.
+        /// registers the keyboard shortcut, starts loading the masking service and starts watching for
+        /// screenshots taken by other programs.
         /// </summary>
         public TrayApplicationContext()
         {
@@ -70,6 +88,13 @@ namespace MSMask.Tray
 
             _menu = new ContextMenuStrip();
             _menu.Items.Add("Ekran görüntüsü al ve maskele", null, OnCaptureClicked);
+            var autoItem = new ToolStripMenuItem("Ekran görüntülerini otomatik maskele (pano ve Screenshots)")
+            {
+                CheckOnClick = true,
+                Checked = true,
+            };
+            autoItem.CheckedChanged += OnAutoMaskCheckedChanged;
+            _menu.Items.Add(autoItem);
             _menu.Items.Add("Kayıt klasörünü aç", null, OnOpenFolderClicked);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Çıkış", null, OnExitClicked);
@@ -94,6 +119,20 @@ namespace MSMask.Tray
                 _hotKey = null;
                 _trayIcon.ShowBalloonTip(NotificationTimeoutMs, "MSMask",
                     "Ctrl+Shift+M kısayolu başka bir uygulama tarafından kullanılıyor.", ToolTipIcon.Warning);
+            }
+
+            try
+            {
+                _autoMasker = new AutoMasker(MaskWithServiceAsync, _queue);
+                _autoMasker.ImageMasked += OnAutoMasked;
+                _autoMasker.Failed += OnAutoMaskFailed;
+            }
+            catch (Win32Exception)
+            {
+                // The shortcut still works; only the automatic masking is missing.
+                _autoMasker = null;
+                autoItem.Checked = false;
+                autoItem.Enabled = false;
             }
         }
 
@@ -144,17 +183,20 @@ namespace MSMask.Tray
                 }
                 using SKBitmap screenshot = ScreenCapture.CaptureScreenUnderCursor();
 
-                MaskingService service = await _serviceTask;
-                // OCR and NER take about a second; running them on a worker thread keeps the menu responsive.
-                using MaskedImage masked = await Task.Run(() => service.MaskAsync(screenshot));
-
-                using SKData png = masked.Image.Encode(SKEncodedImageFormat.Png, 100)
-                    ?? throw new InvalidOperationException("The masked image could not be encoded as PNG.");
-                byte[] bytes = png.ToArray();
+                byte[] bytes = [];
+                int count = 0;
+                // Waits for an automatic masking that is already running, then masks this screenshot.
+                await _queue.RunAsync(async () =>
+                {
+                    using MaskedImage masked = await MaskWithServiceAsync(screenshot);
+                    using SKData png = masked.Image.Encode(SKEncodedImageFormat.Png, 100)
+                        ?? throw new InvalidOperationException("The masked image could not be encoded as PNG.");
+                    bytes = png.ToArray();
+                    count = masked.Result.Detections.Count;
+                });
                 string path = Save(bytes);
                 CopyToClipboard(bytes);
 
-                int count = masked.Result.Detections.Count;
                 string message = count == 0
                     ? "Hassas veri bulunamadı. Görüntü panoya kopyalandı."
                     : $"{count} hassas veri maskelendi. Görüntü panoya kopyalandı.";
@@ -186,14 +228,69 @@ namespace MSMask.Tray
         }
 
         /// <summary>
-        /// Puts an image on the clipboard so it can be pasted into a message or a document.
+        /// Puts an image on the clipboard so it can be pasted into a message or a document. The image is marked
+        /// as this application's own, so the automatic masking leaves it alone.
         /// </summary>
         /// <param name="png">The PNG file contents.</param>
-        private static void CopyToClipboard(byte[] png)
+        private void CopyToClipboard(byte[] png)
         {
+            if (_autoMasker is not null)
+            {
+                _autoMasker.CopyToClipboard(png);
+                return;
+            }
             using var stream = new MemoryStream(png);
             using var image = new Bitmap(stream);
             Clipboard.SetImage(image);
+        }
+
+        /// <summary>
+        /// Masks one image with the masking service on a worker thread, waiting for the service to load first.
+        /// </summary>
+        /// <param name="image">The image. It is not changed.</param>
+        /// <returns>The masked copy and the detections. The caller must dispose it.</returns>
+        private async Task<MaskedImage> MaskWithServiceAsync(SKBitmap image)
+        {
+            MaskingService service = await _serviceTask;
+            // OCR and NER take about a second; running them on a worker thread keeps the menu responsive.
+            return await Task.Run(() => service.MaskAsync(image));
+        }
+
+        /// <summary>
+        /// Turns the automatic masking on or off when the menu item is checked or unchecked.
+        /// </summary>
+        /// <param name="sender">The menu item.</param>
+        /// <param name="e">The event data.</param>
+        private void OnAutoMaskCheckedChanged(object? sender, EventArgs e)
+        {
+            if (_autoMasker is not null && sender is ToolStripMenuItem item)
+            {
+                _autoMasker.Enabled = item.Checked;
+            }
+        }
+
+        /// <summary>
+        /// Tells the user that a screenshot taken by another program was masked.
+        /// </summary>
+        /// <param name="sender">The automatic masker.</param>
+        /// <param name="e">The event data.</param>
+        private void OnAutoMasked(object? sender, AutoMaskedEventArgs e)
+        {
+            string message = e.Path is null
+                ? $"Panodaki görüntüde {e.DetectionCount} hassas veri maskelendi."
+                : $"{Path.GetFileName(e.Path)} dosyasında {e.DetectionCount} hassas veri maskelendi.";
+            _trayIcon.ShowBalloonTip(NotificationTimeoutMs, "MSMask", message, ToolTipIcon.Info);
+        }
+
+        /// <summary>
+        /// Tells the user that a screenshot taken by another program could not be masked.
+        /// </summary>
+        /// <param name="sender">The automatic masker.</param>
+        /// <param name="e">The event data with the exception.</param>
+        private void OnAutoMaskFailed(object? sender, ErrorEventArgs e)
+        {
+            _trayIcon.ShowBalloonTip(NotificationTimeoutMs, "MSMask",
+                $"Otomatik maskeleme başarısız oldu: {e.GetException().Message}", ToolTipIcon.Error);
         }
 
         /// <summary>
@@ -231,6 +328,7 @@ namespace MSMask.Tray
             if (disposing)
             {
                 _hotKey?.Dispose();
+                _autoMasker?.Dispose();
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
                 _menu.Dispose();

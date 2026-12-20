@@ -16,7 +16,9 @@ namespace MSMask.Core.Rules
     /// otherwise every 10-digit order number would be reported as a phone number.
     /// </para>
     /// <para>
-    /// OCR tolerances: "+" read as "4" or "*", and the leading "0" read as "O" or "o".
+    /// OCR tolerances: "+" read as "4" or "*", and the leading "0" read as "O" or "o". After an explicit
+    /// "+90" the ten national digits may be split by a space at any place, because OCR sometimes cuts a long
+    /// run of small digits into two words (for example <c>+905388 739083</c>).
     /// </para>
     /// <para>
     /// A number of another country is only found in the international format: "+", a country code
@@ -43,15 +45,23 @@ namespace MSMask.Core.Rules
         private const string Rest = "[0-9]{3}" + Sep + "(?:[0-9]{2}" + Sep + "[0-9]{2}|[0-9]{4})(?![0-9])";
 
         /// <summary>
-        /// The prefix: "+90" (or "*90"), "490" (misread "+90", only before exactly ten digits), "90", "0",
+        /// The prefix: "+90" (or "*90"), "490" or "430" (misread "+90", with "9" also read as "3"; only before
+        /// exactly ten digits), "90", "0",
         /// or "O"/"o" (misread "0", only before an area code).
         /// </summary>
         private const string Prefix =
             "(?:[+*]\\s?90" +
-            "|(?<![0-9+])490(?=[2-58][0-9]{9}(?![0-9]))" +
+            "|(?<![0-9+])4[39]0(?=[2-58][0-9]{9}(?![0-9]))" +
             "|(?<![0-9+])90" +
             "|(?<![0-9+])0" +
             "|(?<![A-Za-z0-9+])[Oo](?=" + Sep + "\\(?\\s?[2-58]))";
+
+        /// <summary>
+        /// A Turkish number after an explicit "+90" (or "*90"): an area code digit and nine more digits, with
+        /// one optional space before any of them. The "+" makes a phone number likely enough that the grouping
+        /// of <see cref="Rest"/> is not required, so a run cut by OCR at an arbitrary place is still found.
+        /// </summary>
+        private const string PlusSplit = "[+*] ?90 ?[2-58](?: ?[0-9]){9}(?![0-9])";
 
         /// <summary>
         /// A number in the international format of a country other than Turkey (+90 is left to the Turkish
@@ -64,12 +74,14 @@ namespace MSMask.Core.Rules
         /// <summary>
         /// Creates the phone rules in the order they are run.
         /// </summary>
-        /// <returns>A new list of four rules, all with priority 5.</returns>
+        /// <returns>A new list of five rules, all with priority 5.</returns>
         public static List<PatternRule> Create() =>
         [
             // 0532 123 45 67, +90 532 123 45 67, 0 (532) 123-45-67
             new RegexRule("phone_prefixed", Kinds.Telefon, 5, PatternRule.CreateRegex(
                 Prefix + Sep + "(?:\\(\\s?" + Area + "\\s?\\)|" + Area + ")" + Sep + Rest)),
+            // +905388 739083 (one long run cut by OCR at an arbitrary place)
+            new RegexRule("phone_plus_split", Kinds.Telefon, 5, PatternRule.CreateRegex(PlusSplit)),
             // (0212) 345 67 89
             new RegexRule("phone_paren0", Kinds.Telefon, 5, PatternRule.CreateRegex(
                 "(?<![0-9+])\\(\\s?[0O]\\s?" + Area + "\\s?\\)" + Sep + Rest)),

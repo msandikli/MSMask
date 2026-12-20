@@ -16,6 +16,12 @@ namespace MSMask.Tray
     public sealed class MaskingService : IDisposable
     {
         /// <summary>
+        /// The number of horizontal bands a screenshot is cut into for OCR: half of the logical processors,
+        /// at least 1 and at most 4. More bands did not make a 3840 × 1080 screenshot faster.
+        /// </summary>
+        public static readonly int OcrBandCount = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
+        /// <summary>
         /// The OCR engine that reads the words in the screenshot.
         /// </summary>
         private readonly TesseractOCREngine _engine;
@@ -38,7 +44,7 @@ namespace MSMask.Tray
         /// <exception cref="FileNotFoundException">Thrown when a required OCR or model file is missing.</exception>
         public MaskingService()
         {
-            _engine = new TesseractOCREngine();
+            _engine = new TesseractOCREngine(bandCount: OcrBandCount);
             try
             {
                 _recognizer = new BertEntityRecognizer();
