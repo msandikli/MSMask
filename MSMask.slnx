@@ -4,4 +4,5 @@
   </Folder>
   <Project Path="MSMask.Cli/MSMask.Cli.csproj" Id="33458496-606c-43c6-8546-416205d129fa" />
   <Project Path="MSMask.Core/MSMask.Core.csproj" />
+  <Project Path="MSMask.Tray/MSMask.Tray.csproj" Id="b8f18a17-4fa4-4603-9308-dc52233e9ad6" />
 </Solution>
